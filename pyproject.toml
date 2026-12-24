@@ -1,0 +1,38 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "eikogram-cgm"
+# Keep in sync with Cargo.toml (the extension reports CARGO_PKG_VERSION as
+# eikogram_cgm.__version__).
+version = "0.1.0"
+description = "Python bindings for eikogram-cgm: CGM (ISO/IEC 8632) metafile model, clear-text encoding, WebCGM 2.1 validation and Eikogram drawing projection"
+readme = "README.md"
+license = { text = "BSD-3-Clause" }
+requires-python = ">=3.10"
+authors = [{ name = "Ribose Inc.", email = "open.source@ribose.com" }]
+keywords = ["cgm", "webcgm", "iso-8632", "metafile", "vector", "eikogram"]
+classifiers = [
+  "Programming Language :: Rust",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Topic :: Multimedia :: Graphics",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+Homepage = "https://github.com/eikogram/eikogram-cgm-python"
+Source = "https://github.com/eikogram/eikogram-cgm-python"
+Engine = "https://github.com/eikogram/eikogram-cgm"
+
+[tool.maturin]
+features = ["pyo3/extension-module"]
+module-name = "eikogram_cgm"
+# Mixed Rust/Python layout: `python/eikogram_cgm/` carries the package
+# `__init__.py`, the PEP 561 stub `__init__.pyi` and `py.typed`; maturin
+# adds the compiled extension inside the package.
+python-source = "python"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
