@@ -2,7 +2,7 @@ name: Publish to PyPI
 
 # Trusted publishing (OIDC): requires the owner-side publisher registration
 # on pypi.org — pending publisher for project name `eikogram-cgm`, owner
-# `eikogram`, repository `eikogram-cgm-python`, workflow `publish.yml`, environment
+# `eikogram`, repository `eikogram-cgm-py`, workflow `publish.yml`, environment
 # `pypi`. No API token.
 #
 # Owner-gated via workflow_dispatch. The version comes from the repository
