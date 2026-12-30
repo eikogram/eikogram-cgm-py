@@ -2,13 +2,13 @@
 
 CGM (ISO/IEC 8632) metafile model: binary-encoding framing (ISO/IEC 8632-3),
 the clear-text encoding (ISO/IEC 8632-4), the ISO/IEC 8632-1 element
-catalogue, the precision machinery, WebCGM 2.1 profile validation and the
-Eikogram Drawing Model projection.
+catalogue, the precision machinery, WebCGM 2.1 profile validation, the
+diagnostics-v1 conformance report and the Eikogram Drawing Model projection.
 
 Exported names are also available as attributes of ``eikogram_cgm``.
 """
 
-from typing import Iterator, Literal
+from typing import Any, Iterator, Literal
 
 __version__: str
 __all__: list[str]
@@ -245,6 +245,45 @@ class ValidationReport:
     def __str__(self) -> str:
         """One line per diagnostic; a note when there are none."""
 
+class Report:
+    """A diagnostics-v1 conformance report (schema version 1), from
+    ``conform()``: the producer, the profile, the verdict, the severity
+    summary and the diagnostics."""
+
+    @property
+    def valid(self) -> bool:
+        """Whether the document conforms: the report states no error."""
+
+    @property
+    def producer_name(self) -> str:
+        """The producer name (``"eikogram-cgm"``)."""
+
+    @property
+    def producer_version(self) -> str:
+        """The producer version (this package's ``__version__``)."""
+
+    @property
+    def profile_id(self) -> str:
+        """The diagnostics-v1 profile id (``"webcgm-2.1"``)."""
+
+    @property
+    def errors(self) -> int:
+        """The number of error-severity diagnostics."""
+
+    @property
+    def warnings(self) -> int:
+        """The number of warning-severity diagnostics."""
+
+    @property
+    def infos(self) -> int:
+        """The number of info-severity diagnostics."""
+
+    def to_json(self) -> str:
+        """The canonical diagnostics-v1 JSON (two-space indent, one trailing newline)."""
+
+    def to_dict(self) -> dict[str, Any]:
+        """The canonical diagnostics-v1 JSON parsed into a dictionary."""
+
 class ElementHeader:
     """A decoded binary element header (ISO/IEC 8632-3)."""
 
@@ -442,6 +481,15 @@ def parse_cleartext(data: bytes | bytearray | str) -> Document:
 
 def validate(document: Document) -> ValidationReport:
     """Validate a document against the WebCGM 2.1 profile."""
+
+def conform(input: Document | bytes | bytearray, profile: str | None = None) -> Report:
+    """Run the CGM conformance lens: the WebCGM 2.1 profile as a diagnostics-v1 ``Report``.
+
+    ``input`` is raw CGM bytes (binary or clear text, detected from the
+    input) or a parsed ``Document``. ``profile`` is ``None`` (the default),
+    ``"webcgm21"`` or ``"webcgm-2.1"``; any other name raises ``CgmError``.
+    Raises ``ParseError`` when the bytes are not a parseable CGM metafile.
+    """
 
 def project(document: Document) -> Projection:
     """Project a parsed CGM document into the Eikogram Drawing Model.

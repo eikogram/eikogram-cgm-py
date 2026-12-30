@@ -25,6 +25,7 @@ EXPECTED_ALL = {
     "Partition",
     "PrecisionState",
     "Projection",
+    "Report",
     "Span",
     "ValidationReport",
     "CLASS_NAMES",
@@ -32,6 +33,7 @@ EXPECTED_ALL = {
     "INVENTORY",
     "LONG_FORM",
     "PARTITION_LENGTH",
+    "conform",
     "document_to_drawing",
     "drawing_to_cgm_bytes",
     "drawing_to_document",
@@ -49,7 +51,7 @@ EXPECTED_ALL = {
 
 
 def test_module_surface():
-    assert eikogram_cgm.__version__ == "0.1.0"
+    assert eikogram_cgm.__version__ == "0.1.1"
     assert set(eikogram_cgm.__all__) == EXPECTED_ALL
     for name in EXPECTED_ALL:
         assert hasattr(eikogram_cgm, name), f"{name} missing from the package"

@@ -6,8 +6,8 @@ build-backend = "maturin"
 name = "eikogram-cgm"
 # Keep in sync with Cargo.toml (the extension reports CARGO_PKG_VERSION as
 # eikogram_cgm.__version__).
-version = "0.1.0"
-description = "Python bindings for eikogram-cgm: CGM (ISO/IEC 8632) metafile model, clear-text encoding, WebCGM 2.1 validation and Eikogram drawing projection"
+version = "0.1.1"
+description = "Python bindings for eikogram-cgm: CGM (ISO/IEC 8632) metafile model, clear-text encoding, WebCGM 2.1 validation and diagnostics-v1 conformance reports, and Eikogram drawing projection"
 readme = "README.md"
 license = { text = "BSD-3-Clause" }
 requires-python = ">=3.10"
