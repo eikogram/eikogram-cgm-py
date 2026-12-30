@@ -260,7 +260,7 @@ class Report:
 
     @property
     def producer_version(self) -> str:
-        """The producer version (this package's ``__version__``)."""
+        """The producer version: the ``eikogram-cgm`` engine crate's version (e.g. ``"0.1.2"``)."""
 
     @property
     def profile_id(self) -> str:
