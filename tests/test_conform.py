@@ -12,6 +12,11 @@ from cgm_builder import cat, element, fixed16_16, i16s, rgb, string, webcgm_vali
 
 WEBCGM_URI = "https://www.w3.org/TR/WebCGM21/"
 
+# The report's producer is the published eikogram-cgm engine crate, a
+# separate distribution from this Python package.
+ENGINE_VERSION = "0.1.2"
+PACKAGE_VERSION = "0.1.1"
+
 
 def webcgm_without_profile_id() -> bytes:
     """A WebCGM 2.1 metafile whose METAFILE DESCRIPTION omits ProfileId."""
@@ -37,7 +42,7 @@ def test_conform_accepts_bytes_and_reports_a_conforming_metafile():
     report = eikogram_cgm.conform(webcgm_valid_bytes())
     assert report.valid is True
     assert report.producer_name == "eikogram-cgm"
-    assert report.producer_version == eikogram_cgm.__version__
+    assert report.producer_version == ENGINE_VERSION
     assert report.profile_id == "webcgm-2.1"
     assert report.errors == 0
     assert report.warnings == 0
@@ -45,6 +50,12 @@ def test_conform_accepts_bytes_and_reports_a_conforming_metafile():
     assert repr(report) == (
         "Report(profile='webcgm-2.1', valid=True, errors=0, warnings=0, infos=0)"
     )
+
+
+def test_producer_version_is_the_engine_crate_version():
+    report = eikogram_cgm.conform(webcgm_valid_bytes())
+    assert eikogram_cgm.__version__ == PACKAGE_VERSION
+    assert report.producer_version == ENGINE_VERSION
 
 
 def test_conform_accepts_a_parsed_document():
@@ -85,7 +96,7 @@ def test_missing_profile_id_produces_a_nonconformant_report():
     report = eikogram_cgm.conform(webcgm_without_profile_id())
     assert report.valid is False
     assert report.producer_name == "eikogram-cgm"
-    assert report.producer_version == eikogram_cgm.__version__
+    assert report.producer_version == ENGINE_VERSION
     assert report.profile_id == "webcgm-2.1"
     assert report.errors >= 1
     data = report.to_dict()
@@ -143,7 +154,7 @@ def test_report_json_is_canonical_and_round_trips():
     assert data["schema_version"] == 1
     assert data["producer"] == {
         "name": "eikogram-cgm",
-        "version": eikogram_cgm.__version__,
+        "version": ENGINE_VERSION,
     }
     assert data["profile"]["id"] == "webcgm-2.1"
     assert data["profile"]["citations"][0]["uri"] == WEBCGM_URI

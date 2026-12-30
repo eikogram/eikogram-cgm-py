@@ -724,7 +724,7 @@ impl Report {
         &self.inner.producer.name
     }
 
-    /// The producer version: this package's version.
+    /// The producer version: the `eikogram-cgm` engine crate's version.
     #[getter]
     fn producer_version(&self) -> &str {
         &self.inner.producer.version
@@ -1300,12 +1300,13 @@ fn validate(document: PyRef<'_, Document>) -> ValidationReport {
 /// other name raises `CgmError`. Raises `ParseError` when the bytes are not
 /// a parseable CGM metafile in either encoding.
 ///
-/// The report's producer is `eikogram-cgm` at this package's version
-/// (`eikogram_cgm.__version__`).
+/// The report's producer is `eikogram-cgm` at the Rust engine crate's
+/// version (the published `eikogram-cgm` crate, e.g. 0.1.2), not this
+/// package's version.
 #[pyfunction]
 #[pyo3(signature = (input, profile = None))]
 fn conform(input: &Bound<'_, PyAny>, profile: Option<&str>) -> PyResult<Report> {
-    let mut inner = if input.is_instance_of::<Document>() {
+    let inner = if input.is_instance_of::<Document>() {
         accepts_conform_profile(profile).map_err(conform_error)?;
         let document: PyRef<'_, Document> = input.extract()?;
         core_conform_validate_document(&document.inner)
@@ -1313,10 +1314,6 @@ fn conform(input: &Bound<'_, PyAny>, profile: Option<&str>) -> PyResult<Report> 
         let bytes = binary_data(input, "input")?;
         core_conform_validate(&bytes, profile).map_err(conform_error)?
     };
-    // The lens reports the eikogram-cgm crate's version; from Python the
-    // installed product is this distribution, so the report carries its
-    // version instead.
-    inner.producer.version = env!("CARGO_PKG_VERSION").to_string();
     Ok(Report { inner })
 }
 

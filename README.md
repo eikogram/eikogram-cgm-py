@@ -102,7 +102,7 @@ report = eikogram_cgm.conform(data, "webcgm21")  # profile name; "webcgm-2.1" or
 
 report.valid              # True when the report holds no error diagnostic
 report.producer_name      # "eikogram-cgm"
-report.producer_version   # eikogram_cgm.__version__
+report.producer_version   # "0.1.2" (the eikogram-cgm engine crate version)
 report.profile_id         # "webcgm-2.1"
 report.errors, report.warnings, report.infos   # summary counts
 
@@ -115,10 +115,11 @@ a diagnostics-v1 report: `schema_version` 1, the producer, the profile with
 its W3C WebCGM 2.1 citation, the verdict, the derived summary, and the
 diagnostics (`kind`, `requirement_id` such as `webcgm.missing_profile_id`,
 `severity`, `message`, `context`, a binary `location` and `citations`). The
-producer is `eikogram-cgm` at this package's version
-(`eikogram_cgm.__version__`). The default profile is `webcgm21`; `"webcgm21"`
-and `"webcgm-2.1"` are both accepted. Malformed bytes raise `ParseError`; an
-unknown profile name raises `CgmError`.
+producer is `eikogram-cgm` at the engine crate's version (`"0.1.2"` for the
+`eikogram-cgm` crate this package pins), which is separate from this
+package's own version (`eikogram_cgm.__version__`). The default profile is
+`webcgm21`; `"webcgm21"` and `"webcgm-2.1"` are both accepted. Malformed
+bytes raise `ParseError`; an unknown profile name raises `CgmError`.
 
 ### Eikogram Drawing Model projection
 
