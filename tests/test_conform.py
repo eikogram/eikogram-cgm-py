@@ -13,9 +13,9 @@ from cgm_builder import cat, element, fixed16_16, i16s, rgb, string, webcgm_vali
 WEBCGM_URI = "https://www.w3.org/TR/WebCGM21/"
 
 # The report's producer is the published eikogram-cgm engine crate, a
-# separate distribution from this Python package.
+# separate distribution from this Python package; both are at 0.1.2.
 ENGINE_VERSION = "0.1.2"
-PACKAGE_VERSION = "0.1.1"
+PACKAGE_VERSION = "0.1.2"
 
 
 def webcgm_without_profile_id() -> bytes:
