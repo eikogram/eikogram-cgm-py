@@ -4,7 +4,8 @@ Python bindings for the Eikogram CGM metafile model — a clean-room
 ISO/IEC 8632 Computer Graphics Metafile engine: the binary-encoding framing
 (ISO/IEC 8632-3) and precision machinery, the clear-text encoding
 (ISO/IEC 8632-4), the element catalogue of ISO/IEC 8632-1, WebCGM 2.1
-profile validation, and projection to the Eikogram Drawing Model. Built
+profile validation and the diagnostics-v1 conformance report, and projection
+to the Eikogram Drawing Model. Built
 with [PyO3](https://github.com/PyO3/pyo3) +
 [maturin](https://github.com/PyO3/maturin).
 
@@ -92,6 +93,33 @@ for diagnostic in report.diagnostics:
     str(diagnostic)      # "error at byte 0: ..."
 ```
 
+### Conformance report (diagnostics-v1)
+
+```python
+report = eikogram_cgm.conform(data)              # raw CGM bytes (binary or clear text)
+report = eikogram_cgm.conform(document)          # or a parsed Document
+report = eikogram_cgm.conform(data, "webcgm21")  # profile name; "webcgm-2.1" or None
+
+report.valid              # True when the report holds no error diagnostic
+report.producer_name      # "eikogram-cgm"
+report.producer_version   # eikogram_cgm.__version__
+report.profile_id         # "webcgm-2.1"
+report.errors, report.warnings, report.infos   # summary counts
+
+report.to_json()          # canonical diagnostics-v1 JSON (schema version 1)
+report.to_dict()          # the same report as a Python dictionary
+```
+
+`conform()` runs the WebCGM 2.1 conformance lens and renders the findings as
+a diagnostics-v1 report: `schema_version` 1, the producer, the profile with
+its W3C WebCGM 2.1 citation, the verdict, the derived summary, and the
+diagnostics (`kind`, `requirement_id` such as `webcgm.missing_profile_id`,
+`severity`, `message`, `context`, a binary `location` and `citations`). The
+producer is `eikogram-cgm` at this package's version
+(`eikogram_cgm.__version__`). The default profile is `webcgm21`; `"webcgm21"`
+and `"webcgm-2.1"` are both accepted. Malformed bytes raise `ParseError`; an
+unknown profile name raises `CgmError`.
+
 ### Eikogram Drawing Model projection
 
 ```python
@@ -157,8 +185,8 @@ type (for example a `str` to `parse()`) raises `TypeError`.
 
 | Exception | Raised by |
 |---|---|
-| `CgmError` | base class (invalid argument values, e.g. unknown precision) |
-| `ParseError` | `parse()` on malformed binary input (names cause and byte offset) |
+| `CgmError` | base class (invalid argument values, e.g. unknown precision or unknown conformance profile) |
+| `ParseError` | `parse()` on malformed binary input (names cause and byte offset); `conform()` on input that is not a parseable CGM metafile in either encoding |
 | `ClearTextError` | `parse_cleartext()` / `Document.to_cleartext()` on malformed clear text |
 | `LossError` | `document_to_drawing()`, `drawing_to_cgm_bytes()`, `drawing_to_document()` when the projection is lossy; `.losses` holds the `LossReport` |
 
@@ -178,6 +206,7 @@ except eikogram_cgm.ParseError as exc:       # also a CgmError and ValueError
 | `parse(data)` | Parse binary CGM bytes (ISO/IEC 8632-3); returns `Document` |
 | `parse_cleartext(data)` | Parse clear-text CGM (`str` or bytes, ISO/IEC 8632-4); returns `Document` |
 | `validate(document)` | Validate against the WebCGM 2.1 profile; returns `ValidationReport` |
+| `conform(input, profile=None)` | Run the WebCGM 2.1 conformance lens on CGM bytes or a `Document`; returns `Report` |
 | `project(document)` | Project into the Eikogram Drawing Model; returns `Projection` |
 | `document_to_drawing(document)` | Project, refusing any loss; returns `Drawing` or raises `LossError` |
 | `drawing_to_cgm_bytes(drawing)` | Lower a drawing to canonical CGM binary bytes |
@@ -197,6 +226,8 @@ except eikogram_cgm.ParseError as exc:       # also a CgmError and ValueError
 | `ElementSpec.class_`, `.id`, `.name`, `.kind`, `.vocabulary` | Inventory entry |
 | `ValidationReport.diagnostics`, `.is_valid()`, `.is_empty()`, `.has_code(code)` | Validation result |
 | `Diagnostic.code`, `.severity`, `.offset`, `.message` | One profile diagnostic |
+| `Report.valid`, `.producer_name`, `.producer_version`, `.profile_id` | Conformance report verdict and identity |
+| `Report.errors`, `.warnings`, `.infos`, `.to_json()`, `.to_dict()` | Summary counts; canonical diagnostics-v1 JSON and its dict form |
 | `Projection.drawing`, `.losses`, `.is_faithful()` | Projection result |
 | `Drawing.canvas`, `len(drawing)` | Canvas (`width`, `height`, `scale`, `preamble`) and item count |
 | `LossReport.entries`, `.is_faithful()`, `len(report)`, iteration | Losses, one `LossEntry(code, detail)` each |
@@ -209,8 +240,8 @@ except eikogram_cgm.ParseError as exc:       # also a CgmError and ValueError
 | `CgmError`, `ParseError`, `ClearTextError`, `LossError` | Exceptions (`ValueError` subclasses) |
 
 `Document`, `Element`, `ElementSpec`, `Diagnostic`, `ValidationReport`,
-`Span`, `ElementHeader`, `Partition`, `PrecisionState`, `Canvas`, `Drawing`,
-`LossEntry`, `LossReport` and `Projection` compare by value.
+`Report`, `Span`, `ElementHeader`, `Partition`, `PrecisionState`, `Canvas`,
+`Drawing`, `LossEntry`, `LossReport` and `Projection` compare by value.
 
 ## Typing
 

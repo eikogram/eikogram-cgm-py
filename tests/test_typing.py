@@ -50,5 +50,5 @@ def test_stub_declares_the_constants():
 
 
 def test_extension_submodule_is_importable():
-    assert eikogram_cgm.eikogram_cgm.__version__ == "0.1.0"
+    assert eikogram_cgm.eikogram_cgm.__version__ == "0.1.1"
     assert eikogram_cgm.eikogram_cgm.__all__ == eikogram_cgm.__all__

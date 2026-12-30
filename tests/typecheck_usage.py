@@ -36,6 +36,23 @@ for diagnostic in diagnostics:
     diagnostic_offset: int = diagnostic.offset
     message: str = diagnostic.message
 
+conform_report: eikogram_cgm.Report = eikogram_cgm.conform(document)
+conform_from_bytes: eikogram_cgm.Report = eikogram_cgm.conform(
+    document.to_bytes(), "webcgm21"
+)
+conform_from_document: eikogram_cgm.Report = eikogram_cgm.conform(
+    document, None
+)
+conform_valid: bool = conform_report.valid
+conform_producer_name: str = conform_report.producer_name
+conform_producer_version: str = conform_report.producer_version
+conform_profile_id: str = conform_report.profile_id
+conform_errors: int = conform_report.errors
+conform_warnings: int = conform_report.warnings
+conform_infos: int = conform_report.infos
+conform_json: str = conform_report.to_json()
+conform_dict: dict[str, object] = conform_report.to_dict()
+
 projection: eikogram_cgm.Projection = eikogram_cgm.project(document)
 faithful: bool = projection.is_faithful()
 drawing: eikogram_cgm.Drawing = projection.drawing

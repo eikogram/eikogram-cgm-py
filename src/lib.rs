@@ -2,9 +2,9 @@
 //!
 //! The extension module is a thin PyO3 shell over `eikogram-cgm`: the binary
 //! and clear-text encodings, the element catalogue, the precision machinery,
-//! the WebCGM 2.1 profile validation and the Eikogram drawing projection all
-//! come from the Rust core; this crate only converts between Python objects
-//! and the core's data model.
+//! the WebCGM 2.1 profile validation and conformance lens, and the Eikogram
+//! drawing projection all come from the Rust core; this crate only converts
+//! between Python objects and the core's data model.
 //!
 //! ```python
 //! import eikogram_cgm
@@ -13,6 +13,9 @@
 //! document.encoding            # "binary"
 //! document.elements[0].name    # "BEGIN METAFILE"
 //! eikogram_cgm.validate(document).is_valid()   # True
+//! report = eikogram_cgm.conform(data)
+//! report.profile_id            # "webcgm-2.1"
+//! report.to_dict()["schema_version"]           # 1
 //! projection = eikogram_cgm.project(document)
 //! projection.is_faithful()     # True
 //! ```
@@ -20,12 +23,18 @@
 use pyo3::create_exception;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyList, PyString, PyTuple};
+use pyo3::types::{PyBytes, PyDict, PyList, PyString, PyTuple};
 
+use ::eikogram::diagnostics::Report as CoreDiagnosticsReport;
 use ::eikogram::LossReport as CoreLossReport;
 use ::eikogram_cgm::catalogue::{
     name_for as core_name_for, spec_for as core_spec_for, DecodeKind,
     ElementSpec as CoreElementSpec, Vocabulary, INVENTORY as CORE_INVENTORY,
+};
+use ::eikogram_cgm::conform::{
+    validate as core_conform_validate, validate_document as core_conform_validate_document,
+    Error as CoreConformError, PROFILE_ID as CONFORM_PROFILE_ID,
+    PROFILE_NAME as CONFORM_PROFILE_NAME,
 };
 use ::eikogram_cgm::eikogram as projection;
 use ::eikogram_cgm::framing::{
@@ -87,6 +96,25 @@ fn loss_error(py: Python<'_>, report: CoreLossReport) -> PyErr {
         let _ = error.value(py).setattr("losses", report);
     }
     error
+}
+
+fn conform_error(error: CoreConformError) -> PyErr {
+    match error {
+        CoreConformError::Decode(_) => ParseError::new_err(error.to_string()),
+        CoreConformError::UnknownProfile { .. } => CgmError::new_err(error.to_string()),
+    }
+}
+
+/// Rejects a profile the lens does not define with the same error the lens
+/// raises for raw bytes; `validate_document` takes no profile argument, so
+/// the parsed-document path checks the name here.
+fn accepts_conform_profile(profile: Option<&str>) -> Result<(), CoreConformError> {
+    match profile {
+        None | Some(CONFORM_PROFILE_NAME) | Some(CONFORM_PROFILE_ID) => Ok(()),
+        Some(name) => Err(CoreConformError::UnknownProfile {
+            name: name.to_string(),
+        }),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -667,6 +695,93 @@ impl ValidationReport {
 }
 
 // ---------------------------------------------------------------------------
+// Conformance lens report (diagnostics-v1)
+// ---------------------------------------------------------------------------
+
+/// A diagnostics-v1 conformance report: the producer, the profile, the
+/// verdict, the severity summary and the diagnostics.
+///
+/// Obtained from `conform()`. `to_json()` renders the canonical
+/// diagnostics-v1 wire JSON (schema version 1); `to_dict()` parses that
+/// JSON into a Python dictionary.
+#[pyclass(name = "Report", module = "eikogram_cgm", frozen, eq)]
+#[derive(Clone, PartialEq)]
+pub struct Report {
+    inner: CoreDiagnosticsReport,
+}
+
+#[pymethods]
+impl Report {
+    /// Whether the document conforms: the report states no error.
+    #[getter]
+    fn valid(&self) -> bool {
+        self.inner.valid
+    }
+
+    /// The producer name: "eikogram-cgm".
+    #[getter]
+    fn producer_name(&self) -> &str {
+        &self.inner.producer.name
+    }
+
+    /// The producer version: this package's version.
+    #[getter]
+    fn producer_version(&self) -> &str {
+        &self.inner.producer.version
+    }
+
+    /// The diagnostics-v1 profile id: "webcgm-2.1".
+    #[getter]
+    fn profile_id(&self) -> &str {
+        &self.inner.profile.id
+    }
+
+    /// The number of error-severity diagnostics (from the summary).
+    #[getter]
+    fn errors(&self) -> usize {
+        self.inner.summary().errors
+    }
+
+    /// The number of warning-severity diagnostics (from the summary).
+    #[getter]
+    fn warnings(&self) -> usize {
+        self.inner.summary().warnings
+    }
+
+    /// The number of info-severity diagnostics (from the summary).
+    #[getter]
+    fn infos(&self) -> usize {
+        self.inner.summary().infos
+    }
+
+    /// The canonical diagnostics-v1 JSON (two-space indent, one trailing
+    /// newline).
+    fn to_json(&self) -> String {
+        self.inner.to_json()
+    }
+
+    /// The canonical diagnostics-v1 JSON parsed into a Python dictionary.
+    fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let json = py.import("json")?;
+        let value = json.call_method1("loads", (self.inner.to_json(),))?;
+        value
+            .cast_into::<PyDict>()
+            .map_err(|_| CgmError::new_err("the canonical report JSON is not an object"))
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "Report(profile='{}', valid={}, errors={}, warnings={}, infos={})",
+            self.profile_id(),
+            py_bool(self.valid()),
+            self.errors(),
+            self.warnings(),
+            self.infos()
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Framing: ElementHeader, Partition, PrecisionState
 // ---------------------------------------------------------------------------
 
@@ -1176,6 +1291,35 @@ fn validate(document: PyRef<'_, Document>) -> ValidationReport {
     }
 }
 
+/// Run the CGM conformance lens: the WebCGM 2.1 profile rendered as a
+/// diagnostics-v1 `Report`.
+///
+/// `input` is either raw CGM bytes (binary ISO/IEC 8632-3 or clear text
+/// ISO/IEC 8632-4, detected from the input) or a parsed `Document`.
+/// `profile` is `None` (the default), `"webcgm21"` or `"webcgm-2.1"`; any
+/// other name raises `CgmError`. Raises `ParseError` when the bytes are not
+/// a parseable CGM metafile in either encoding.
+///
+/// The report's producer is `eikogram-cgm` at this package's version
+/// (`eikogram_cgm.__version__`).
+#[pyfunction]
+#[pyo3(signature = (input, profile = None))]
+fn conform(input: &Bound<'_, PyAny>, profile: Option<&str>) -> PyResult<Report> {
+    let mut inner = if input.is_instance_of::<Document>() {
+        accepts_conform_profile(profile).map_err(conform_error)?;
+        let document: PyRef<'_, Document> = input.extract()?;
+        core_conform_validate_document(&document.inner)
+    } else {
+        let bytes = binary_data(input, "input")?;
+        core_conform_validate(&bytes, profile).map_err(conform_error)?
+    };
+    // The lens reports the eikogram-cgm crate's version; from Python the
+    // installed product is this distribution, so the report carries its
+    // version instead.
+    inner.producer.version = env!("CARGO_PKG_VERSION").to_string();
+    Ok(Report { inner })
+}
+
 /// Project a parsed CGM document into the Eikogram Drawing Model.
 ///
 /// Returns the partial drawing even when the projection is lossy, together
@@ -1293,6 +1437,7 @@ fn eikogram_cgm(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<ElementSpec>()?;
     module.add_class::<Diagnostic>()?;
     module.add_class::<ValidationReport>()?;
+    module.add_class::<Report>()?;
     module.add_class::<ElementHeader>()?;
     module.add_class::<Partition>()?;
     module.add_class::<PrecisionState>()?;
@@ -1304,6 +1449,7 @@ fn eikogram_cgm(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(parse, module)?)?;
     module.add_function(wrap_pyfunction!(parse_cleartext, module)?)?;
     module.add_function(wrap_pyfunction!(validate, module)?)?;
+    module.add_function(wrap_pyfunction!(conform, module)?)?;
     module.add_function(wrap_pyfunction!(project, module)?)?;
     module.add_function(wrap_pyfunction!(document_to_drawing, module)?)?;
     module.add_function(wrap_pyfunction!(drawing_to_cgm_bytes, module)?)?;
@@ -1342,6 +1488,7 @@ fn eikogram_cgm(module: &Bound<'_, PyModule>) -> PyResult<()> {
             "Partition",
             "PrecisionState",
             "Projection",
+            "Report",
             "Span",
             "ValidationReport",
             "CLASS_NAMES",
@@ -1349,6 +1496,7 @@ fn eikogram_cgm(module: &Bound<'_, PyModule>) -> PyResult<()> {
             "INVENTORY",
             "LONG_FORM",
             "PARTITION_LENGTH",
+            "conform",
             "document_to_drawing",
             "drawing_to_cgm_bytes",
             "drawing_to_document",
